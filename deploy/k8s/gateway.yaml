@@ -1,0 +1,40 @@
+# Not yet applied to a cluster. Secrets: kubectl create secret generic llm-keys --from-literal=GROQ_API_KEY=... etc.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: llm-gateway, labels: {app: llm-gateway}}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: llm-gateway}}
+  template:
+    metadata:
+      labels: {app: llm-gateway}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8080", prometheus.io/path: /metrics}
+    spec:
+      terminationGracePeriodSeconds: 40   # gateway drains in-flight streams for up to 30 s
+      containers:
+        - name: gateway
+          image: ghcr.io/dakshpathak/llm-gateway:latest
+          ports: [{containerPort: 8080}]
+          envFrom: [{secretRef: {name: llm-keys}}]
+          readinessProbe: {httpGet: {path: /readyz, port: 8080}, periodSeconds: 5}
+          livenessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: llm-gateway}
+spec:
+  selector: {app: llm-gateway}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: llm-gateway}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: llm-gateway}
+  minReplicas: 2
+  maxReplicas: 10
+  metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]

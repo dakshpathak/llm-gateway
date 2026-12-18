@@ -1,0 +1,17 @@
+{
+  "listen": ":8080",
+  "rate_per_minute": 120,
+  "rate_burst": 20,
+  "breaker_threshold": 2,
+  "breaker_cooldown": "30s",
+  "cache_entries": 2000,
+  "cache_ttl": "10m",
+  "providers": [
+    {"name": "groq", "base_url": "https://api.groq.com/openai/v1", "api_key_env": "GROQ_API_KEY", "timeout": "20s",
+     "models": {"fast": "llama-3.1-8b-instant", "smart": "openai/gpt-oss-120b"}},
+    {"name": "openrouter", "base_url": "https://openrouter.ai/api/v1", "api_key_env": "OPENROUTER_API_KEY", "timeout": "30s",
+     "models": {"fast": "meta-llama/llama-3.1-8b-instruct", "smart": "openai/gpt-oss-120b"}},
+    {"name": "ollama", "base_url": "http://localhost:11434/v1", "timeout": "60s",
+     "models": {"fast": "llama3.2:3b"}}
+  ]
+}
